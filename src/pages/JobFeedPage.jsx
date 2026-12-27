@@ -4,7 +4,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import JobCard from "@/components/JobCard";
 import AppShell from "@/components/AppShell";
-import PaymentSheet from "@/components/PaymentSheet";
 import { Button } from "@/components/ui/button";
 import {
   Plus,
@@ -17,8 +16,6 @@ import {
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { isActiveJobStatus, isCompletedJobStatus } from "@/lib/job-status";
-
-const APPLICATION_FEE = 10;
 
 const statusConfig = {
   pending: { label: "Pending", classes: "bg-yellow-100 text-yellow-800" },
@@ -132,7 +129,6 @@ const JobFeedPage = () => {
   const [appliedJobIds, setAppliedJobIds] = useState(new Set());
   const [workers, setWorkers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [applyingJob, setApplyingJob] = useState(null); // job currently being paid for
 
   const visibleJobs = jobs.filter((job) => {
     if (!isHirer) return true;
@@ -172,18 +168,6 @@ const JobFeedPage = () => {
     setLoading(false);
   }, [isHirer, profile?.id, user]);
 
-  /* FUTURE_FEATURE: Worker Availability Fetch
-  const fetchWorkers = async () => {
-    setLoading(true);
-    const { data, error } = await supabase
-      .from("worker_availability")
-      .select("*, profiles(full_name, avatar_url)")
-      .eq("is_active", true);
-    if (!error) setWorkers(data || []);
-    setLoading(false);
-  };
-  */
-
   useEffect(() => {
     if (!profile?.role) return;
     if (profile.role === "hirer" && tab === "browse") {
@@ -200,14 +184,6 @@ const JobFeedPage = () => {
       fetchJobs();
     }
   }, [tab, fetchJobs]);
-
-  // Called only after the server has verified the Razorpay payment signature and
-  // created the application record — nothing here is trusted client-side.
-  const handleApplicationPaid = (result, jobId) => {
-    setApplyingJob(null);
-    setAppliedJobIds((prev) => new Set(prev).add(jobId));
-    toast.success("Applied successfully!");
-  };
 
   return (
     <AppShell
@@ -231,13 +207,6 @@ const JobFeedPage = () => {
               <Plus size={16} className="mr-1" /> Post Job
             </Button>
           )}
-          {/* FUTURE_FEATURE: Worker "I'm Available" button
-          {!isHirer && tab === "browse" && (
-            <Button size="sm" onClick={() => navigate("/post-availability")} className="rounded-xl h-9">
-               <Plus size={16} className="mr-1" /> I'm Available
-            </Button>
-          )}
-          */}
         </div>
       }
     >
@@ -257,11 +226,6 @@ const JobFeedPage = () => {
             >
               Completed
             </button>
-            {/* FUTURE_FEATURE: Workers Tab
-            <button onClick={() => setTab("workers")} className={`flex-1 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${tab === "workers" ? "bg-card text-primary shadow-sm" : "text-muted-foreground"}`}>
-              Browse Workers
-            </button>
-            */}
           </>
         ) : (
           <>
@@ -312,7 +276,15 @@ const JobFeedPage = () => {
                 }
                 onApply={
                   !isHirer && !appliedJobIds.has(job.id)
-                    ? () => setApplyingJob(job)
+                    ? () => {
+                        // Simple application - no payment needed
+                        const { data, error } = await supabase
+                          .from("applications")
+                          .insert({ job_id: job.id, worker_id: user.id })
+                        if (error) throw error;
+                        setAppliedJobIds((prev) => new Set(prev).add(job.id));
+                        toast.success("Applied!");
+                      }
                     : undefined
                 }
                 onView={() => navigate(`/jobs/${job.id}`)}
@@ -321,17 +293,6 @@ const JobFeedPage = () => {
           </div>
         )}
       </div>
-
-      {applyingJob && (
-        <PaymentSheet
-          amount={APPLICATION_FEE}
-          label={`Application fee — ${applyingJob.title}`}
-          verifyFunctionName="verify-application-payment"
-          verifyPayload={{ jobId: applyingJob.id }}
-          onClose={() => setApplyingJob(null)}
-          onPaid={(result) => handleApplicationPaid(result, applyingJob.id)}
-        />
-      )}
     </AppShell>
   );
 };
