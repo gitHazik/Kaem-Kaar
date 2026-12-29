@@ -3,7 +3,6 @@ import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import AppShell from "@/components/AppShell";
-import PaymentSheet from "@/components/PaymentSheet";
 import { Button } from "@/components/ui/button";
 import {
   MessageCircle,
@@ -35,7 +34,6 @@ L.Icon.Default.mergeOptions({
   shadowUrl: markerShadow,
 });
 
-const APPLICATION_FEE = 10;
 
 const JobLocationMap = ({ lat, lng, title }) => (
   <div className="space-y-2">
@@ -99,7 +97,6 @@ const JobDetailPage = () => {
   const [reviewRating, setReviewRating] = useState(0);
   const [reviewCategory, setReviewCategory] = useState("");
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
-  const [showApplyPayment, setShowApplyPayment] = useState(false);
 
   const isHirer = job?.hirer_id === user?.id;
 
@@ -173,14 +170,6 @@ const JobDetailPage = () => {
       supabase.removeChannel(channel);
     };
   }, [fetchJobAndApplicants, id]);
-
-  // Called only after the server has verified the Razorpay payment signature and
-  // created the application record — nothing here is trusted client-side.
-  const handleApplicationPaid = (result) => {
-    setUserApplication(result.application);
-    setShowApplyPayment(false);
-    toast.success("Applied!");
-  };
 
   const handleWithdraw = async () => {
     setActionLoading(true);
@@ -400,11 +389,6 @@ const JobDetailPage = () => {
                   <span className="flex items-center gap-2 font-black text-lg">
                     APPLY NOW <Send size={20} />
                   </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="text-xs line-through opacity-70">₹50</span>
-                    <span className="text-[10px] font-black bg-white/20 px-1.5 py-0.5 rounded">80% OFF</span>
-                    <span className="text-base font-black">₹{APPLICATION_FEE}</span>
-                  </span>
                 </button>
               )
             ) : (
@@ -439,16 +423,7 @@ const JobDetailPage = () => {
         </div>
       )}
 
-      {showApplyPayment && (
-        <PaymentSheet
-          amount={APPLICATION_FEE}
-          label={`Application fee — ${job.title}`}
-          verifyFunctionName="verify-application-payment"
-          verifyPayload={{ jobId: job.id }}
-          onClose={() => setShowApplyPayment(false)}
-          onPaid={handleApplicationPaid}
-        />
-      )}
+
     </AppShell>
   );
 };
