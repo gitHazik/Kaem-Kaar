@@ -4,7 +4,6 @@ import { Loader2, Search, Users, X, CheckCircle2, Clock } from "lucide-react";
 import { toast } from "sonner";
 import AppShell from "@/components/AppShell";
 import WorkerCard from "@/components/WorkerCard";
-import PaymentSheet from "@/components/PaymentSheet";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { CATEGORY_OPTIONS, getCategoryLabel } from "@/lib/categories";
@@ -30,7 +29,6 @@ const matchesCategory = (worker, category) => {
 };
 
 const BOOKING_TITLE_PREFIX = "⚡ Direct Booking:";
-const BOOKING_FEE = 10;
 
 const statusBadge = {
   in_progress: { label: "In progress", classes: "bg-primary/10 text-primary" },
@@ -50,8 +48,6 @@ const WorkersPage = () => {
   const [tab, setTab] = useState("find"); // "find" | "bookings"
   const [bookings, setBookings] = useState([]);
   const [bookingsLoading, setBookingsLoading] = useState(false);
-
-  const [bookingWorker, setBookingWorker] = useState(null); // worker currently being booked/paid for
 
   useEffect(() => {
     if (profile?.role !== "hirer") {
@@ -128,11 +124,6 @@ const WorkersPage = () => {
 
   const categoryPills = [{ id: "all", label: "All" }, ...CATEGORY_OPTIONS];
 
-  const handleBookingPaid = (jobId) => {
-    setBookingWorker(null);
-    navigate(`/jobs/${jobId}`);
-  };
-
   return (
     <AppShell header={<h2 className="font-bold text-foreground">Find Workers</h2>}>
       <div className="px-5 py-6 space-y-4">
@@ -203,7 +194,7 @@ const WorkersPage = () => {
                       avatarUrl={worker.avatar_url}
                       rating={worker.averageRating}
                       ratingCount={worker.ratingCount}
-                      onContact={() => setBookingWorker(worker)}
+                      onContact={() => {}}
                     />
                   ))}
                 </div>
@@ -256,16 +247,6 @@ const WorkersPage = () => {
         )}
       </div>
 
-      {bookingWorker && (
-        <PaymentSheet
-          amount={BOOKING_FEE}
-          label={`Booking fee — ${bookingWorker.full_name || "Worker"}`}
-          verifyFunctionName="verify-booking-payment"
-          verifyPayload={{ workerId: bookingWorker.id }}
-          onClose={() => setBookingWorker(null)}
-          onPaid={(result) => handleBookingPaid(result.job_id)}
-        />
-      )}
     </AppShell>
   );
 };
